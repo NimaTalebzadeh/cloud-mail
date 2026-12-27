@@ -29,7 +29,6 @@ const userService = {
 
 	async loginUserInfo(c, userId) {
 		const db = orm(c);
-		// D1 batch 按列名返回结果，关联查询中的同名字段需要不同的别名。
 		const profile = db.select({
 			userId: sql`${user.userId}`.as('profile_id'),
 			email: sql`${user.email}`.as('profile_email'),
@@ -74,7 +73,6 @@ const userService = {
 		const { salt, hash } = await cryptoUtils.hashPassword(password);
 		await orm(c).update(user).set({ password: hash, salt: salt }).where(eq(user.userId, userId)).run();
 
-		// 个人设置改密：会话列表只留当前 uuid，其它设备下线。管理员改别人密码不走这里。
 		if (userContext.getUserId(c) !== userId) {
 			return;
 		}
@@ -96,7 +94,6 @@ const userService = {
 			.get();
 	},
 
-	// 用户、可选的 OAuth 绑定和主邮箱在同一个 D1 批次中提交。
 	async createUserAccount(c, params, binding = null) {
 		const db = orm(c);
 		const ip = reqUtils.getIp(c);
@@ -108,7 +105,6 @@ const userService = {
 			}).returning({ userId: user.userId })
 		];
 
-		// UPDATE 保留刚插入的用户 ID，并防止并发请求覆盖已有绑定。
 		if (binding) {
 			statements.push(db.update(oauth).set({ userId }).where(and(
 				eq(oauth.oauthId, binding.oauthId),
@@ -117,7 +113,6 @@ const userService = {
 			)));
 		}
 
-		// OAuth 更新零行时，利用 account.user_id 的非空约束让 D1 回滚整个批次。
 		statements.push(db.insert(account).values({
 			email: params.email,
 			name: emailUtils.getName(params.email),
@@ -171,7 +166,6 @@ const userService = {
 		await db.delete(folder).where(inArray(folder.userId, userIds)).run();
 		await oauthService.deleteByUserIds(c, userIds);
 
-		// 最后一起删除邮箱账号和用户，避免用户删除失败时邮箱地址已被释放。
 		await db.batch([
 			db.delete(account).where(inArray(account.userId, userIds)),
 			db.delete(user).where(inArray(user.userId, userIds))
@@ -394,7 +388,6 @@ const userService = {
 		const ip = c.req ? reqUtils.getIp(c) : 'Unknown';
 		const { os, browser, device } = c.req ? reqUtils.getUserAgent(c) : { os: '', browser: '', device: 'Desktop' };
 
-		// 并发初始化时，只有实际创建管理员的请求会同时创建邮箱。
 		await orm(c).batch([
 			orm(c).insert(user).values({
 				email,
@@ -463,7 +456,6 @@ const userService = {
 	},
 
 	async resetDaySendCount(c) {
-		// 仅 UTC 0 点执行，便于配合每小时 cron
 		if (new Date().getUTCHours() !== 0) {
 			return;
 		}

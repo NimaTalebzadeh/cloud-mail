@@ -17,10 +17,76 @@ const dbInit = {
 		await this.v3_5DB(c);
 		await this.v3_6DB(c);
 		await this.v3_7DB(c);
+		await this.v3_8DB(c);
 		await userService.initAdmin(c);
 	},
 
-	// 3.7 记录邮件移入回收站的时间，并初始化文件夹、回收站清理和文件夹权限。
+
+	async v3_8DB(c) {
+		const db = c.env.db;
+		const legacyDefaultRoleName = String.fromCodePoint(26222, 36890, 29992, 25143);
+		const legacyDefaultRoleDescription = String.fromCodePoint(21482, 26377, 26222, 36890, 20351, 29992, 26435, 38480);
+		const legacyNoticeSuffix = String.fromCodePoint(
+			26412, 39033, 30446, 20165, 20379, 23398, 20064, 20132, 27969, 65292, 31105, 27490,
+			29992, 20110, 36829, 27861, 19994, 21153, 12290, 60, 98, 114, 62, 35831, 36981,
+			23432, 24403, 22320, 27861, 35268, 65292, 20316, 32773, 19981, 25215, 25285, 20219, 20309,
+			27861, 24459, 36131, 20219, 12290
+		);
+		const englishNotice = 'This project is for learning and communication only. Illegal use is prohibited.<br>Please comply with local laws. The author assumes no legal liability.';
+		const legacyNotice = englishNotice + '<br><br>' + legacyNoticeSuffix;
+
+		try {
+			await db.batch([
+				db.prepare(`UPDATE perm SET name = CASE perm_id
+					WHEN 1 THEN 'Mail'
+					WHEN 2 THEN 'Delete email'
+					WHEN 3 THEN 'Send email'
+					WHEN 4 THEN 'Personal settings'
+					WHEN 5 THEN 'Delete account'
+					WHEN 6 THEN 'User management'
+					WHEN 7 THEN 'View users'
+					WHEN 8 THEN 'Change password'
+					WHEN 9 THEN 'Change status'
+					WHEN 10 THEN 'Change role'
+					WHEN 11 THEN 'Delete user'
+					WHEN 13 THEN 'Role management'
+					WHEN 14 THEN 'View roles'
+					WHEN 15 THEN 'Edit roles'
+					WHEN 16 THEN 'Delete roles'
+					WHEN 17 THEN 'System settings'
+					WHEN 18 THEN 'View settings'
+					WHEN 19 THEN 'Edit settings'
+					WHEN 21 THEN 'Mailboxes'
+					WHEN 22 THEN 'View mailboxes'
+					WHEN 23 THEN 'Add mailbox'
+					WHEN 24 THEN 'Delete mailbox'
+					WHEN 25 THEN 'Add user'
+					WHEN 26 THEN 'Reset send count'
+					WHEN 27 THEN 'All mail'
+					WHEN 28 THEN 'View all mail'
+					WHEN 29 THEN 'Delete all mail'
+					WHEN 30 THEN 'Add role'
+					WHEN 31 THEN 'Analytics'
+					WHEN 32 THEN 'View analytics'
+					WHEN 33 THEN 'Invite codes'
+					WHEN 34 THEN 'View invite codes'
+					WHEN 35 THEN 'Create invite code'
+					WHEN 36 THEN 'Delete invite code'
+					WHEN 37 THEN 'Folders'
+					WHEN 38 THEN 'Add folders'
+					ELSE name END
+					WHERE perm_id IN (1,2,3,4,5,6,7,8,9,10,11,13,14,15,16,17,18,19,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38)`),
+				db.prepare(`UPDATE role SET name = ?, description = ?
+					WHERE role_id = 1 AND is_default = 1 AND name = ? AND description = ?`)
+					.bind('Standard User', 'Standard user permissions only', legacyDefaultRoleName, legacyDefaultRoleDescription),
+				db.prepare('UPDATE setting SET notice_content = ? WHERE notice_content = ?')
+					.bind(englishNotice, legacyNotice)
+			]);
+		} catch (error) {
+			console.warn(`3.8 English-language migration skipped: ${error.message}`);
+		}
+	},
+
 	async v3_7DB(c) {
 		const db = c.env.db;
 		try {
@@ -40,16 +106,13 @@ const dbInit = {
 				db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_folder_user_name ON folder(user_id, name COLLATE NOCASE)'),
 				db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_folder
 					ON email(user_id, folder_id, is_del, email_id, account_id) WHERE folder_id > 0`),
-				// 前四列支持按用户和状态分页，account_id 用于统计时关联有效邮箱。
 				db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_trash_created
 					ON email(user_id, is_del, create_time, email_id, account_id)
 					WHERE is_del = 2`),
 				db.prepare('CREATE INDEX IF NOT EXISTS idx_email_trash_expiry ON email(is_del, trash_time) WHERE trash_time IS NOT NULL'),
-				// 默认角色的授权在首次初始化时写入，升级时保留已有角色的权限。
 				db.prepare(`INSERT OR IGNORE INTO perm (perm_id, name, perm_key, pid, type, sort) VALUES
-					(37, '文件夹', NULL, 0, 0, 1.1),
-					(38, '文件夹添加', 'folder:add', 37, 2, 0)`),
-				// 旧发件一次回填已读状态和地址，保留已有地址及原始收件人数组。
+					(37, 'Folders', NULL, 0, 0, 1.1),
+					(38, 'Add folders', 'folder:add', 37, 2, 0)`),
 				db.prepare(`UPDATE email SET
 					unread = 1,
 					sender_email = COALESCE(NULLIF(sender_email, ''), send_email, ''),
@@ -85,7 +148,6 @@ const dbInit = {
 
 	async v3_6DB(c) {
 		try {
-			// 保留当前的 1（关闭）和 2（开启），只转换旧版的关闭值和刷新间隔。
 			await c.env.db.prepare(`
 				UPDATE setting SET auto_refresh = CASE WHEN auto_refresh = 0 THEN 1 ELSE 2 END
 				WHERE auto_refresh NOT IN (1, 2)
@@ -178,7 +240,7 @@ const dbInit = {
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_oauth_user_id ON oauth(user_id)`)
 			]);
 		} catch (e) {
-			console.warn(`跳过索引：${e.message}`);
+			console.warn(`Index creation skipped: ${e.message}`);
 		}
 	},
 
@@ -310,11 +372,8 @@ const dbInit = {
 
 	},
 
-	// 2.0 及之前：最终表结构一次 batch 建好，不再逐步 ALTER
 	async intDB(c) {
-		const noticeContent = 'This project is for learning and communication only. Illegal use is prohibited.<br>Please comply with local laws. The author assumes no legal liability.' +
-			'<br><br>' +
-			'本项目仅供学习交流，禁止用于违法业务。<br>请遵守当地法规，作者不承担任何法律责任。';
+		const noticeContent = 'This project is for learning and communication only. Illegal use is prohibited.<br>Please comply with local laws. The author assumes no legal liability.';
 
 		try {
 			await c.env.db.batch([
@@ -526,42 +585,41 @@ const dbInit = {
 				`).bind(noticeContent),
 				c.env.db.prepare(`
 					INSERT OR IGNORE INTO perm (perm_id, name, perm_key, pid, type, sort) VALUES
-					(1, '邮件', NULL, 0, 0, 0),
-					(2, '邮件删除', 'email:delete', 1, 2, 1),
-					(3, '邮件发送', 'email:send', 1, 2, 0),
-					(4, '个人设置', '', 0, 1, 2),
-					(5, '用户注销', 'my:delete', 4, 2, 0),
-					(6, '用户信息', NULL, 0, 1, 3),
-					(7, '用户查看', 'user:query', 6, 2, 0),
-					(8, '密码修改', 'user:set-pwd', 6, 2, 2),
-					(9, '状态修改', 'user:set-status', 6, 2, 3),
-					(10, '权限修改', 'user:set-type', 6, 2, 4),
-					(11, '用户删除', 'user:delete', 6, 2, 7),
-					(13, '权限控制', '', 0, 1, 5),
-					(14, '身份查看', 'role:query', 13, 2, 0),
-					(15, '身份修改', 'role:set', 13, 2, 1),
-					(16, '身份删除', 'role:delete', 13, 2, 2),
-					(17, '系统设置', '', 0, 1, 6),
-					(18, '设置查看', 'setting:query', 17, 2, 0),
-					(19, '设置修改', 'setting:set', 17, 2, 1),
-					(21, '邮箱侧栏', '', 0, 0, 1),
-					(22, '邮箱查看', 'account:query', 21, 2, 0),
-					(23, '邮箱添加', 'account:add', 21, 2, 1),
-					(24, '邮箱删除', 'account:delete', 21, 2, 2),
-					(25, '用户添加', 'user:add', 6, 2, 1),
-					(26, '发件重置', 'user:reset-send', 6, 2, 6),
-					(27, '邮件列表', '', 0, 1, 4),
-					(28, '邮件查看', 'all-email:query', 27, 2, 0),
-					(29, '邮件删除', 'all-email:delete', 27, 2, 0),
-					(30, '身份添加', 'role:add', 13, 2, -1),
-					(31, '分析页', NULL, 0, 1, 2.1),
-					(32, '数据查看', 'analysis:query', 31, 2, 1),
-					(33, '注册密钥', NULL, 0, 1, 5.1),
-					(34, '密钥查看', 'reg-key:query', 33, 2, 0),
-					(35, '密钥添加', 'reg-key:add', 33, 2, 1),
-					(36, '密钥删除', 'reg-key:delete', 33, 2, 2)
+					(1, 'Mail', NULL, 0, 0, 0),
+					(2, 'Delete email', 'email:delete', 1, 2, 1),
+					(3, 'Send email', 'email:send', 1, 2, 0),
+					(4, 'Personal settings', '', 0, 1, 2),
+					(5, 'Delete account', 'my:delete', 4, 2, 0),
+					(6, 'User management', NULL, 0, 1, 3),
+					(7, 'View users', 'user:query', 6, 2, 0),
+					(8, 'Change password', 'user:set-pwd', 6, 2, 2),
+					(9, 'Change status', 'user:set-status', 6, 2, 3),
+					(10, 'Change role', 'user:set-type', 6, 2, 4),
+					(11, 'Delete user', 'user:delete', 6, 2, 7),
+					(13, 'Role management', '', 0, 1, 5),
+					(14, 'View roles', 'role:query', 13, 2, 0),
+					(15, 'Edit roles', 'role:set', 13, 2, 1),
+					(16, 'Delete roles', 'role:delete', 13, 2, 2),
+					(17, 'System settings', '', 0, 1, 6),
+					(18, 'View settings', 'setting:query', 17, 2, 0),
+					(19, 'Edit settings', 'setting:set', 17, 2, 1),
+					(21, 'Mailboxes', '', 0, 0, 1),
+					(22, 'View mailboxes', 'account:query', 21, 2, 0),
+					(23, 'Add mailbox', 'account:add', 21, 2, 1),
+					(24, 'Delete mailbox', 'account:delete', 21, 2, 2),
+					(25, 'Add user', 'user:add', 6, 2, 1),
+					(26, 'Reset send count', 'user:reset-send', 6, 2, 6),
+					(27, 'All mail', '', 0, 1, 4),
+					(28, 'View all mail', 'all-email:query', 27, 2, 0),
+					(29, 'Delete all mail', 'all-email:delete', 27, 2, 0),
+					(30, 'Add role', 'role:add', 13, 2, -1),
+					(31, 'Analytics', NULL, 0, 1, 2.1),
+					(32, 'View analytics', 'analysis:query', 31, 2, 1),
+					(33, 'Invite codes', NULL, 0, 1, 5.1),
+					(34, 'View invite codes', 'reg-key:query', 33, 2, 0),
+					(35, 'Create invite code', 'reg-key:add', 33, 2, 1),
+					(36, 'Delete invite code', 'reg-key:delete', 33, 2, 2)
 				`),
-				// 先写入默认权限，再创建首个角色。两条语句共用同一个批次。
 				c.env.db.prepare(`
 					WITH default_permissions(id, perm_id) AS (
 						VALUES (100, 2), (101, 21), (102, 22), (103, 23), (104, 24),
@@ -576,7 +634,7 @@ const dbInit = {
 					INSERT INTO role (
 						role_id, name, key, create_time, sort, description, user_id, is_default, send_count, send_type, account_count, avail_domain, ban_email, ban_email_type
 					)
-					SELECT 1, '普通用户', NULL, '0000-00-00 00:00:00', 0, '只有普通使用权限', 0, 1, 0, 'count', 10, '', '', 0
+					SELECT 1, 'Standard User', NULL, '0000-00-00 00:00:00', 0, 'Standard user permissions only', 0, 1, 0, 'count', 10, '', '', 0
 					WHERE NOT EXISTS (SELECT 1 FROM role)
 				`)
 			]);

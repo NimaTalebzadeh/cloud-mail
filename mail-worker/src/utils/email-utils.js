@@ -40,7 +40,6 @@ const emailUtils = {
 		let text = String(content)
 			.replace(/<!--[\s\S]*?-->/g, ' ')
 			.replace(/<(script|style|title|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
-		// 列表只需空格，跳过正文的分段处理。
 		if (separator !== ' ') {
 			text = text.replace(/<\/?(?:br|p|div|li|tr|td|th|h[1-6]|blockquote|section|article|table|ul|ol)(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi, separator);
 		}

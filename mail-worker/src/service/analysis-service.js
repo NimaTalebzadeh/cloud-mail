@@ -52,7 +52,6 @@ const analysisService = {
 
 		localDate = dayjs(localDate.format('YYYY-MM-DD HH:mm:ss'))
 
-		//获取时差
 		const diffHours = localDate.diff(utcDate, 'hour',true);
 
 

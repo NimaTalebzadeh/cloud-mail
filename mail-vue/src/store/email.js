@@ -77,7 +77,6 @@ export const useEmailStore = defineStore('email', {
             const key = detailKey(emailId, admin)
             const cached = this.details.get(key)
             if (cached) {
-                // 最近打开的邮件移到末尾，优先淘汰最久未访问的正文。
                 this.details.delete(key)
                 this.details.set(key, cached)
                 return cached
@@ -93,7 +92,6 @@ export const useEmailStore = defineStore('email', {
 
             const controller = new AbortController()
             const request = emailMessage(emailId, admin, controller.signal, prefetch).then(detail => {
-                // 切换账号或删除邮件后，丢弃尚未完成的旧请求。
                 if (controller.signal.aborted) return null
                 if (detail.content) {
                     detail.content = proxyEmailImages(sanitizeEmailHtml(detail.content), detail.emailId)

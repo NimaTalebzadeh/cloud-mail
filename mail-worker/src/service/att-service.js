@@ -37,7 +37,6 @@ const attService = {
 
 		}
 
-		// D1 每条 SQL 最多绑定 100 个参数。分批生成 INSERT，整封邮件的附件记录一起提交。
 		const db = orm(c);
 		const batchSize = 6;
 		const inserts = [];
@@ -70,7 +69,6 @@ const attService = {
 
 		for (const img of images) {
 
-			//邮件正文base64图片转cid附件
 			const src = img.attrs.get('src');
 			if (src && src.startsWith('data:image')) {
 				const file = fileUtils.base64ToFile(src);
@@ -92,7 +90,6 @@ const attService = {
 				imageDataList.push(attData);
 			}
 
-			// TinyMCE 可能把路径收成 ../attachments 或 /attachments
 			const proxyUrl = proxyService.fromProxyPath(src);
 			if (proxyUrl) {
 				img.attrs.set('src', proxyUrl);
@@ -102,7 +99,6 @@ const attService = {
 			const ossDomain = domainUtils.toOssDomain(r2Domain);
 			const fromOss = ossDomain && src && src.startsWith(ossDomain);
 
-			//邮件正文站内图片转cid附件
 			if (fromOss || attKey) {
 
 				const cid = uuidv4().replace(/-/g, '')
@@ -134,11 +130,9 @@ const attService = {
 			}
 		}
 
-		//查询已有内嵌url图片信息
 		const keys = [...new Set(imageDataList.filter(item => !item.content).map(item => item.key))];
 		const dbImageList  = await this.selectOneByKeys(c, keys);
 
-		//设置给当前附件
 		await Promise.all(imageDataList.map(async image => {
 			if (image.content) {
 				return;
@@ -269,7 +263,7 @@ const attService = {
 			try {
 				await this.batchDelete(c, delKeyList);
 			} catch (e) {
-				console.error('删除附件文件失败：', e);
+				console.error('Failed to delete attachment file:', e);
 			}
 		}
 
@@ -298,7 +292,6 @@ const attService = {
 		return orm(c).select().from(att).where(inArray(att.key, keys)).orderBy(desc(att.attId)).groupBy(att.key).all();
 	},
 
-	// attachments/、/attachments/、../attachments/ 都收成存储 key。
 	fromAttSrc(src) {
 		if (!src) {
 			return null;

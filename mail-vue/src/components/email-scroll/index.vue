@@ -480,7 +480,6 @@ watch(scrollbarRef, () => {
   updateHasScrollbar();
 })
 
-// 强制刷新 (itemHeight 更改后虚拟滚动列表不会自己更新)
 watch(itemHeight, () => {
   keyCount.value ++
 })
@@ -510,7 +509,6 @@ watch(noLoading, (isNoLoading) => {
 })
 
 
-// 监听是否到达底部
 watch(() => arrivedState.bottom, (isBottom) => {
   if (isBottom && !loading.value) {
     loadData();
@@ -526,12 +524,10 @@ watch(
 );
 
 
-// KeepAlive 缓存的列表同时接收操作事件，各自根据邮件是否仍应显示来更新。
 watch(() => emailStore.mailChange, change => {
   if (!change || props.type === 'draft') return
   const {action, ids} = change
   if (action === 'moveToFolder') {
-    // 文件夹归属已同步到缓存，移动不改变星标列表的成员和顺序。
     if (props.type === 'star') {
       for (const item of emailList) {
         if (item.checked && ids.includes(item.emailId)) item.checked = false
@@ -547,7 +543,6 @@ watch(() => emailStore.mailChange, change => {
     return
   }
   if (props.type === 'all-email') {
-    // 回收站删除可能是逻辑删除或物理删除，重新查询以获取正确的标记和总数。
     if (action === 'trashDelete') refreshList()
     if (action === 'physics') deleteEmail(ids)
     return
@@ -557,7 +552,6 @@ watch(() => emailStore.mailChange, change => {
     else deleteEmail(ids)
     return
   }
-  // 恢复的邮件可能命中不同邮箱、星标或搜索条件，由各列表重新查询。
   if (action === 'restore') refreshList()
   if (action === 'move' || action === 'physics') deleteEmail(ids)
 })
@@ -685,7 +679,6 @@ function moveFromMenu(folderId) {
   return moveMessages(folderId, [emailId])
 }
 
-// 右键和批量删除共用此入口。普通邮件直接移入回收站，回收站和全部邮件需要确认。
 function deleteMessages(ids, confirmKey) {
   if (props.type === 'all-email') return changeMail('physics', ids, props.emailDelete, confirmKey)
   if (props.type === 'trash') return changeMail('trashDelete', ids, props.emailDelete, 'trashDeleteConfirm')
@@ -714,7 +707,6 @@ async function copyCode(code) {
   }
 }
 
-// 草稿保存在本地，按草稿 ID 交给父组件删除。
 function handleDelete() {
   if (props.type === 'draft') {
     const draftIds = getSelectedDraftsIds()
@@ -728,7 +720,6 @@ function handleDelete() {
   return deleteMessages(getSelectedMailsIds(), 'delEmailsConfirm')
 }
 
-// 从当前列表移除命中的行。多个列表收到相同的 ID，只按实际移除数扣减总数。
 function deleteEmail(emailIds) {
   const before = emailList.length
   for (let i = emailList.length - 1; i >= 0; i--) {
@@ -756,7 +747,6 @@ function addItem(email) {
     return false;
   }
 
-  // 同一封邮件在不同列表中的搜索条件可能不同。
   email = {...email}
   email.formatCreateTime = fromNow(email.createTime);
 
@@ -812,7 +802,6 @@ function handleCheckAllChange(val) {
   isIndeterminate.value = false;
 }
 
-// 获取选中的邮件列表id
 function getSelectedMailsIds() {
   return emailList.filter(item => item.checked).map(item => item.emailId);
 }
@@ -913,7 +902,6 @@ function getEmailList(refresh = false) {
   }
   let start = Date.now();
 
-  // 回收站按创建时间和 ID 翻页。刷新时清空两个游标，从最新一页开始。
   return props.getEmailList(emailId, queryParam.size, emailId ? emailList.at(-1).createTime : undefined).then(async data => {
     let end = Date.now();
     let duration = end - start;
@@ -948,7 +936,6 @@ function getEmailList(refresh = false) {
   }).finally(() => {
     loading.value = false
     reqLock = false
-    // 请求期间可能已发生删除或恢复。等旧请求结束后合并刷新，避免旧结果覆盖最新状态。
     if (refreshPending) {
       refreshPending = false
       refreshList()
@@ -1151,7 +1138,6 @@ function renderHighlight(value, field) {
   }
 
   @media (pointer: coarse) {
-    /* 触屏 */
     user-select: none;
   }
   &.all-email {
@@ -1219,7 +1205,6 @@ function renderHighlight(value, field) {
   }
 
   @media (min-width: 1367px) {
-    // 没有星标的列表补上星标列宽度，让主题列与收件箱对齐。
     &.draft .title,
     &.all-email .title {
       grid-template-columns: calc(var(--mail-sender-width) + var(--mail-star-width)) 1fr;

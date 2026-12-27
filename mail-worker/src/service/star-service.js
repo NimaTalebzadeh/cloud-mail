@@ -11,7 +11,6 @@ const starService = {
 
 	async add(c, params, userId) {
 		const { emailId } = params;
-		// 回收站允许编辑星标，恢复邮件后沿用该星标。
 		const owned = await orm(c).select({ emailId: email.emailId }).from(email)
 			.where(and(
 				eq(email.emailId, emailId),

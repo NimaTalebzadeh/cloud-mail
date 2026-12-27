@@ -88,7 +88,6 @@ const roleService = {
 			db.delete(rolePerm).where(and(eq(rolePerm.roleId, roleId), roleExists))
 		];
 
-		// 权限列表只绑定一个 JSON 参数。角色已被删除时，不写入孤立权限。
 		if (permIds.length) {
 			const permissions = db.select({
 				id: sql`NULL`,
@@ -108,7 +107,6 @@ const roleService = {
 		const defaultRole = db.select({ id: role.roleId }).from(role)
 			.where(eq(role.isDefault, roleConst.isDefault.OPEN)).limit(1);
 
-		// 在批次内检查目标和默认角色。任一条件不满足，跳过所有写入。
 		const removable = and(target, eq(role.isDefault, roleConst.isDefault.CLOSE), exists(defaultRole));
 		const canDelete = exists(db.select({ id: role.roleId }).from(role).where(removable));
 		const results = await db.batch([
@@ -138,7 +136,6 @@ const roleService = {
 		const target = eq(role.roleId, roleId);
 		const { OPEN, CLOSE } = roleConst.isDefault;
 
-		// 只更新原默认角色和目标角色。目标不存在时保留原默认角色。
 		const updated = await db.update(role).set({
 			isDefault: sql`CASE WHEN ${target} THEN ${OPEN} ELSE ${CLOSE} END`
 		}).where(and(

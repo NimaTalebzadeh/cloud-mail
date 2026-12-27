@@ -1,5 +1,4 @@
 const analysisDao = {
-	// 统计口径与管理员「全部邮件」一致：正常数包含回收站（2），已删除数只计逻辑删除（1）。
 	async numberCount(c) {
 		const { results } = await c.env.db.prepare(`
             SELECT

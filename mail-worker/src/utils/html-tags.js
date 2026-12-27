@@ -1,6 +1,5 @@
 import { decodeHTMLAttribute, escapeAttribute } from 'entities';
 
-// 只解析需要改写的标签，保留原文的其余部分。跳过注释和原始文本中的伪标签。
 export function scanTags(html, select) {
 	const start = /<!--|<(\/?)([a-z][\w:-]*)(?=[\s/>])/gi;
 	const end = /(?:[^"'<>]|"[^"]*"|'[^']*')*>/y;

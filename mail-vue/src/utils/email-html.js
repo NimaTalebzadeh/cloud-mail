@@ -32,7 +32,6 @@ function emailProxyUrl(value, emailId) {
     }
 }
 
-// 与后端预览保持一致，内联样式优先于 HTML 尺寸属性。
 function imageDimension(image, name) {
     const value = (image.style.getPropertyValue(name) || image.getAttribute(name) || '')
         .replace(/\s*!important$/i, '')

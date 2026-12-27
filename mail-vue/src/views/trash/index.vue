@@ -36,7 +36,6 @@ function getEmailList(emailId, size, createTime) {
   return emailList({folder: 'trash', emailId, size, createTime}, params)
 }
 
-// 详情页根据来源提供恢复操作，并在回收站内同步星标。
 function jumpContent(email) {
   emailStore.contentData = {
     email: { ...email },

@@ -30,7 +30,6 @@ const currentFolder = useCurrentFolder()
 const cachedFolderIds = ref([])
 const folderCacheLimit = 8
 
-// 每个文件夹独立缓存，删除或淘汰时只卸载对应的 KeepAlive。
 watch([() => currentFolder.value?.folderId, () => emailStore.folders], ([id, folders]) => {
   const existing = new Set(folders.map(folder => folder.folderId))
   const recent = cachedFolderIds.value.filter(key => existing.has(key) && key !== id)

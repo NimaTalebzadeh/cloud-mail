@@ -171,7 +171,6 @@ watch([() => emailStore.foldersLoaded, () => route.params.folderName], ([loaded,
 }, {immediate: true})
 
 onMounted(async () => {
-  // 初始化时读取失败，进入侧边栏后重试一次。
   if (emailStore.foldersLoaded) return
   busy.value = true
   try {
@@ -231,7 +230,6 @@ async function folderCommand(item, command) {
       await folderDelete(item.folderId)
       const scroll = emailStore.folderScrolls[item.folderId]
       const {text, startDate, endDate} = emailStore.mailboxSearch('folder:' + item.folderId).searchParams
-      // 搜索结果为空或列表尚未加载完成时，不能判断文件夹为空。
       if (text || startDate || endDate || !scroll || scroll.firstLoad || scroll.loading || scroll.emailList.length) {
         emailStore.emailScroll?.refreshList()
         emailStore.sendScroll?.refreshList()

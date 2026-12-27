@@ -1,6 +1,5 @@
 import email from '../entity/email';
 
-// 列表和增量补拉只取邮件头和已保存的摘要，正文和附件由详情接口加载。
 export const emailListColumns = {
 	emailId: email.emailId,
 	folderId: email.folderId,

@@ -282,7 +282,6 @@ async function changeStar() {
     return
   }
   emailStore.updateCachedEmail(id, {isStar: next})
-  // 回收站的邮件在恢复后才进入星标列表。
   if (inTrash) return
   if (next) emailStore.starScroll?.addItem(item)
   else emailStore.starScroll?.deleteEmail([id])
@@ -304,12 +303,10 @@ async function handleMove(folderId) {
   }
 }
 
-// 恢复成功后返回回收站列表，列表通过 mailChange 移除已恢复的邮件。
 async function handleRestore() {
   if (await restoreMail([email.value.emailId])) router.back()
 }
 
-// 同一封邮件可以从不同列表打开。根据来源选择删除接口和确认流程。
 async function handleDelete() {
   const ids = [email.value.emailId]
   const type = emailStore.contentData.delType
@@ -549,8 +546,8 @@ async function handleDelete() {
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--message-block-color); /* 半透明黑色蒙层 */
-  pointer-events: none; /* 不影响点击 */
+  background: var(--message-block-color); 
+  pointer-events: none; 
 }
 
 .email-text {

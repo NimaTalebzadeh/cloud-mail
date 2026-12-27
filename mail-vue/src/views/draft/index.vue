@@ -75,7 +75,6 @@ watch([() => draftStore.refreshList, () => search.searchParams], () => {
 async function getEmailList() {
   const {type, text, startDate, endDate} = search.searchParams
   const keyword = text.trim().toLowerCase()
-  // 草稿和搜索日期均为 UTC，直接按 createTime 索引限定范围。
   const drafts = db.value.draft
   let query
   if (startDate && endDate) query = drafts.where('createTime').between(startDate, endDate, true, true)

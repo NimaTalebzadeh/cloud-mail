@@ -17,7 +17,7 @@ const oauthService = {
 		const oauthRow = await this.getById(c, oauthUserId);
 
 		if (!oauthRow) throw new BizError(t('authExpired'));
-		if (oauthRow.userId !== 0) throw new BizError('用户已绑定有邮箱');
+		if (oauthRow.userId !== 0) throw new BizError('This OAuth account is already linked to an email address.');
 
 		const { userId } = await loginService.register(c, { email, password: cryptoUtils.genRandomPwd(), code }, oauthRow);
 
@@ -216,7 +216,6 @@ const oauthService = {
 		await orm(c).delete(oauth).where(inArray(oauth.userId, userIds)).run();
 	},
 
-	//定时任务凌晨清除未绑定邮箱的oauth用户
 	async clearNoBindOathUser(c) {
 		await orm(c).delete(oauth).where(eq(oauth.userId, 0)).run();
 	},

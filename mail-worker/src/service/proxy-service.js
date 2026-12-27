@@ -4,7 +4,6 @@ import orm from '../entity/orm';
 import email from '../entity/email';
 import settingService from './setting-service';
 
-// 可能带远程图地址的属性；data-* 覆盖懒加载写法。
 const ATTRS = ['src', 'poster', 'background', 'data-src', 'data-original', 'data-lazy-src'];
 
 const PROXY_BLOCKED_MEDIA_TYPES = new Set([
@@ -27,7 +26,6 @@ const PROXY_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 const proxyService = {
 
-	// Telegram 邮件预览使用邮件 ID，让代理端按邮件正文验证图片 URL。
 	async rewriteHtml(c, html, emailId) {
 		if (!html || !emailId) {
 			return html;
@@ -36,7 +34,6 @@ const proxyService = {
 		return this.applyRewrite(html, this.rewriter(emailId, r2Domain), r2Domain);
 	},
 
-	// 发出邮件前把 /proxy?url= 还原成原始外链，避免引用正文把代理地址带给收件人。
 	restoreHtml(html) {
 		if (!html) {
 			return html;
@@ -44,7 +41,6 @@ const proxyService = {
 		return this.applyRestore(html);
 	},
 
-	// Worker 入口 /proxy：邮件正文包含目标 URL 时，代拉图片。
 	async fetchImage(c, params) {
 		const rawUrl = params.get('url');
 		const emailId = params.get('emailId');
@@ -74,7 +70,6 @@ const proxyService = {
 
 			const requestOptions = {
 				redirect: 'manual',
-				// 使用文档保留地址覆盖可修改的访客 IP 头。
 				headers: {
 					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
 					'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
@@ -106,7 +101,6 @@ const proxyService = {
 			let type = res.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
 
 			if (!type || type === 'application/octet-stream') {
-				// 从最终 URL 去掉查询参数和片段后，按结尾扩展名推断图片类型。
 				const urlWithoutQuery = target.href.split(/[?#]/, 1)[0];
 				const extension = urlWithoutQuery.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
 				type = PROXY_IMAGE_EXTENSIONS.get(extension) || 'application/octet-stream';
@@ -149,10 +143,8 @@ const proxyService = {
 			const length = res.headers.get('Content-Length');
 			const encoding = res.headers.get('Content-Encoding')?.toLowerCase();
 
-			// Workers 从固定长度流生成 Content-Length。压缩响应的上游长度可能与解码后的内容不同。
 			if (length && /^\d+$/.test(length) && Number.isSafeInteger(Number(length)) && (!encoding || encoding === 'identity')) {
 				const { readable, writable } = new FixedLengthStream(Number(length));
-				// 传输错误会通过 readable 传给客户端。
 				body.pipeTo(writable).catch(() => {});
 				body = readable;
 			}
@@ -181,7 +173,6 @@ const proxyService = {
 		return svg;
 	},
 
-	// ---------- 私有方法 ----------
 
 	rewriter(emailId, r2Domain) {
 		return raw => {
@@ -202,7 +193,6 @@ const proxyService = {
 			if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
 				return null;
 			}
-			// 过滤 IP 字面量和本地域名，不解析 DNS 记录。
 			if (!host.includes('.') || host.startsWith('[') || /^[\d.]+$/.test(host) ||
 				/\.(localhost|local|internal)$/.test(host)) {
 				return null;
@@ -218,8 +208,6 @@ const proxyService = {
 			(/^(img|source|video|audio|track|input|style)$/.test(name) || /\s(?:style|background)\s*=/i.test(tail))));
 	},
 
-	// 在生成代理链接前移除疑似追踪图：宽或高为 0，或宽高均为 1px 的外链图片。
-	// 检查普通、懒加载和响应式图片来源，也识别已经改写过的代理链接。
 	removeTrackingImages(tags, r2Domain) {
 		const external = url => this.fromProxyPath(url) || this.shouldProxyUrl(url, r2Domain);
 		const hasExternal = tag => ATTRS.some(key => external(tag.attrs.get(key))) ||
@@ -254,8 +242,6 @@ const proxyService = {
 		}
 	},
 
-	// 优先读取内联样式，再回退到对应的 HTML 属性。
-	// 仅识别过滤规则所需的 0 和 1px，其余值返回 undefined。
 	imageDimension(img, name) {
 		const style = img.attrs.get('style') || '';
 		const dimension = style.split(';').reverse().find(rule => rule.split(':', 1)[0].trim().toLowerCase() === name);
@@ -268,7 +254,6 @@ const proxyService = {
 		}
 	},
 
-	// Telegram 预览将图片属性、srcset 和 CSS url 改成同源代理地址。
 	async applyRewrite(html, rewriteUrl, r2Domain) {
 		const tags = this.mediaTags(html);
 		this.removeTrackingImages(tags, r2Domain);
@@ -296,7 +281,6 @@ const proxyService = {
 		return renderTags(html, tags);
 	},
 
-	// 把正文里的 /proxy?url= 还原成原始地址。
 	applyRestore(html) {
 		const tags = this.mediaTags(html);
 		for (const tag of tags) {
@@ -312,7 +296,6 @@ const proxyService = {
 		return renderTags(html, tags);
 	},
 
-	// 从新旧代理链接中还原原图地址，兼容编辑器输出的相对地址。
 	fromProxyPath(raw) {
 		if (!raw || !String(raw).includes('proxy?')) {
 			return null;
@@ -329,7 +312,6 @@ const proxyService = {
 		}
 	},
 
-	// 协议相对地址 //cdn.example/a.png 补成 https:。
 	absoluteUrl(value) {
 		const trimmed = String(value).trim();
 		if (trimmed.startsWith('//')) {
@@ -338,7 +320,6 @@ const proxyService = {
 		return trimmed;
 	},
 
-	// 只代理 http(s) 外链；跳过 CID、data/blob、本站附件、已代理地址、自有 R2。
 	shouldProxyUrl(raw, r2Domain) {
 		if (!raw) {
 			return false;
@@ -370,7 +351,6 @@ const proxyService = {
 		return !(origin && parsed.origin === origin);
 	},
 
-	// 改写 srcset 里每一段 URL，保留 1x / 2x 等描述符。
 	async rewriteSrcset(srcset, rewriteUrl) {
 		const parts = await Promise.all(String(srcset).split(',').map(async part => {
 			const bits = part.trim().split(/\s+/);
@@ -383,7 +363,6 @@ const proxyService = {
 		return parts.join(', ');
 	},
 
-	// 还原 srcset 里每一段代理地址。
 	restoreSrcset(srcset) {
 		return String(srcset).split(',').map(part => {
 			const bits = part.trim().split(/\s+/);
@@ -395,7 +374,6 @@ const proxyService = {
 		}).join(', ');
 	},
 
-	// 改写 style / <style> 中的 url(...)，一般是背景图。
 	async rewriteCssUrls(css, rewriteUrl) {
 		if (!css) {
 			return css;
@@ -409,7 +387,6 @@ const proxyService = {
 		});
 	},
 
-	// 还原 CSS url(...) 里的代理地址。
 	restoreCssUrls(css) {
 		if (!css) {
 			return css;
@@ -423,7 +400,6 @@ const proxyService = {
 		});
 	},
 
-	// 把配置里的 R2 域名收成 origin，用来识别自有对象存储上的图。
 	r2Origin(r2Domain) {
 		if (!r2Domain) {
 			return '';
